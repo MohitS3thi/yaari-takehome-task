@@ -1,0 +1,27 @@
+# One command builds a fresh database:   docker compose up -d --wait
+# Run the tests:                        docker compose exec db bash /tests/run.sh
+#
+# The postgres image runs every file in /docker-entrypoint-initdb.d (in name order)
+# on an EMPTY data directory. The data directory is tmpfs (in memory), so every
+# `up` after a `down` starts from an empty database and re-runs all migrations.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: yaari
+    volumes:
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+      - ./tests:/tests:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    ports:
+      - "54329:5432"   # unusual host port so it never clashes with a local Postgres
+    healthcheck:
+      # TCP check on purpose: during init the temporary server listens only on the
+      # unix socket, so this turns healthy only after all migrations have run.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d yaari"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
